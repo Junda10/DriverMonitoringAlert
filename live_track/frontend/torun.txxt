@@ -1,0 +1,2 @@
+python -m uvicorn app:app
+ngrok http 8000

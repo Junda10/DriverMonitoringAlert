@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+torch
+torchvision
+joblib
+scikit-learn
+python-multipart
+pillow
+pygame
