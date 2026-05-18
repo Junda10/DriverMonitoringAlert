@@ -1,0 +1,18 @@
+# Runtime dependencies for the Driver Monitoring Alert API and web demo.
+# Install with: python -m pip install -r requirements.txt
+
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+
+numpy>=1.24
+pillow>=10.0
+joblib>=1.3
+scikit-learn>=1.3
+
+torch>=2.0
+torchvision>=0.15
+ultralytics>=8.0
+
+# Optional local desktop audio alert support. The browser UI also plays alerts.
+pygame>=2.5

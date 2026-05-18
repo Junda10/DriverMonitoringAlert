@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Driver Monitoring Alert</title>
+  <style>
+    :root {
+      --bg-1: #07111f;
+      --bg-2: #10243f;
+      --card: rgba(255, 255, 255, 0.9);
+      --card-strong: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-2: #06b6d4;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --ring: rgba(37, 99, 235, 0.25);
+      --shadow: 0 24px 80px rgba(2, 8, 23, 0.28);
+      --radius-xl: 28px;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(6, 182, 212, 0.35), transparent 28%),
+        radial-gradient(circle at 82% 0%, rgba(37, 99, 235, 0.45), transparent 32%),
+        linear-gradient(135deg, var(--bg-1), var(--bg-2) 52%, #111827);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent 72%);
+    }
+
+    .page {
+      position: relative;
+      width: min(1160px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 42px 0 54px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 26px;
+      color: white;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      color: #bfdbfe;
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(14px);
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 18px 0 12px;
+      font-size: clamp(2.4rem, 6vw, 5rem);
+      line-height: 0.95;
+      letter-spacing: -0.08em;
+    }
+
+    .hero p {
+      max-width: 680px;
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 1.04rem;
+      line-height: 1.7;
+    }
+
+    .hero-stats {
+      display: grid;
+      gap: 12px;
+      min-width: 230px;
+    }
+
+    .stat-card {
+      padding: 16px 18px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 18px;
+      background: rgba(255,255,255,0.09);
+      color: white;
+      backdrop-filter: blur(16px);
+    }
+
+    .stat-card span {
+      display: block;
+      color: #93c5fd;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .panel {
+      border: 1px solid rgba(255,255,255,0.55);
+      border-radius: var(--radius-xl);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(22px);
+    }
+
+    .sidebar { padding: 22px; }
+    .main-card { padding: 24px; min-height: 600px; }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 54px;
+      height: 54px;
+      border-radius: 18px;
+      margin-bottom: 18px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      font-size: 1.55rem;
+      box-shadow: 0 16px 34px rgba(37, 99, 235, 0.32);
+    }
+
+    .section-title {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+      letter-spacing: -0.03em;
+    }
+
+    .section-copy {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+
+    label {
+      display: block;
+      margin: 16px 0 8px;
+      color: #334155;
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    select, input[type="file"] {
+      width: 100%;
+      border: 1px solid #dbe3ef;
+      border-radius: var(--radius-md);
+      background: #f8fafc;
+      color: var(--text);
+      font: inherit;
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+    }
+
+    select:focus, input[type="file"]:focus {
+      border-color: var(--primary);
+      background: #fff;
+      box-shadow: 0 0 0 5px var(--ring);
+    }
+
+    .mode-cards {
+      display: grid;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .mini-card {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 13px;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      background: #f8fafc;
+    }
+
+    .mini-card strong { display: block; font-size: 0.9rem; margin-bottom: 2px; }
+    .mini-card small { color: var(--muted); line-height: 1.4; }
+    .mini-icon { font-size: 1.35rem; }
+
+    .audio-btn {
+      width: 100%;
+      justify-content: center;
+      margin-top: 18px;
+      background: #0f172a;
+      color: white;
+    }
+
+    .workspace-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: flex-start;
+      margin-bottom: 20px;
+    }
+
+    .workspace-header h2 {
+      margin: 0 0 6px;
+      font-size: clamp(1.5rem, 3vw, 2.3rem);
+      letter-spacing: -0.05em;
+    }
+
+    .workspace-header p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+      padding: 10px 13px;
+      border-radius: 999px;
+      background: #ecfeff;
+      color: #0e7490;
+      font-weight: 800;
+      font-size: 0.82rem;
+      border: 1px solid #cffafe;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 5px rgba(34,197,94,0.14);
+    }
+
+    .status-pill.offline {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+
+    .status-pill.offline .status-dot {
+      background: var(--danger);
+      box-shadow: 0 0 0 5px rgba(239,68,68,0.14);
+    }
+
+    .status-pill.checking {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+
+    .status-pill.checking .status-dot {
+      background: var(--warning);
+      box-shadow: 0 0 0 5px rgba(245,158,11,0.14);
+    }
+
+    .mode-panel {
+      padding: 20px;
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, #ffffff, #f8fafc);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      align-items: center;
+      margin-top: 18px;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 18px;
+      color: white;
+      background: linear-gradient(135deg, var(--primary), #1d4ed8);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 12px 28px rgba(37,99,235,0.24);
+      transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 18px 34px rgba(37,99,235,0.28);
+    }
+
+    button:active:not(:disabled) { transform: translateY(0); }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.46;
+      box-shadow: none;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #fbbf24;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 7px rgba(251, 191, 36, 0.22), 0 18px 34px rgba(37,99,235,0.24);
+    }
+
+    .secondary-btn {
+      background: #e2e8f0;
+      color: #334155;
+      box-shadow: none;
+    }
+
+    .danger-btn {
+      background: linear-gradient(135deg, var(--danger), #dc2626);
+      box-shadow: 0 12px 28px rgba(239,68,68,0.2);
+    }
+
+    video, #photoPreview {
+      display: block;
+      width: 100%;
+      max-height: 440px;
+      object-fit: contain;
+      border: 1px solid #dbe3ef;
+      border-radius: 22px;
+      background:
+        linear-gradient(135deg, rgba(15,23,42,0.96), rgba(30,41,59,0.98)),
+        repeating-linear-gradient(45deg, #111827 0 10px, #0f172a 10px 20px);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04), 0 18px 44px rgba(15,23,42,0.14);
+    }
+
+    #video, #videoPreview { min-height: 300px; }
+    #photoPreview { margin-top: 16px; }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .result-card {
+      min-height: 112px;
+      padding: 18px;
+      border-radius: var(--radius-lg);
+      background: #0f172a;
+      color: white;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .result-card::after {
+      content: "";
+      position: absolute;
+      width: 180px;
+      height: 180px;
+      right: -90px;
+      top: -90px;
+      border-radius: 50%;
+      background: rgba(6,182,212,0.22);
+    }
+
+    .result-label {
+      position: relative;
+      z-index: 1;
+      margin: 0 0 8px;
+      color: #93c5fd;
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    #result {
+      position: relative;
+      z-index: 1;
+      font-size: 1.3rem;
+      font-weight: 850;
+      letter-spacing: -0.02em;
+    }
+
+    #confidence, #avgLatency {
+      color: #dbeafe;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    .metric-card {
+      padding: 18px;
+      border-radius: var(--radius-lg);
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .metric-card .result-label { color: #64748b; }
+    .metric-card #avgLatency { color: #0f172a; }
+
+    .hint {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 16px;
+      background: #fffbeb;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .panel, .eyebrow, .stat-card { background: rgba(255, 255, 255, 0.96); }
+      .eyebrow, .stat-card { color: #dbeafe; background: rgba(15, 23, 42, 0.72); }
+    }
+
+    @supports not (mask-image: linear-gradient(#000, transparent)) {
+      body::before { opacity: 0.35; }
+    }
+
+    @media (max-width: 900px) {
+      .hero, .app-shell { grid-template-columns: 1fr; }
+      .hero-stats { grid-template-columns: repeat(3, 1fr); }
+      .workspace-header, .result-grid { grid-template-columns: 1fr; }
+      .workspace-header { flex-direction: column; }
+    }
+
+    @media (max-width: 640px) {
+      .page { width: min(100% - 20px, 1160px); padding-top: 24px; }
+      .hero-stats { grid-template-columns: 1fr; }
+      .sidebar, .main-card { padding: 16px; border-radius: 22px; }
+      #video, #videoPreview { min-height: 210px; }
+      h1 { letter-spacing: -0.055em; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero" aria-label="Project introduction">
+      <div>
+        <div class="eyebrow">AI Safety Vision · FastAPI Demo</div>
+        <h1>Driver Monitoring Alert</h1>
+        <p>Detect distracted-driving behavior from live camera, uploaded photos, or videos with a polished real-time dashboard powered by YOLO, ResNet18 features, and SVM classification.</p>
+      </div>
+      <div class="hero-stats" aria-label="Model highlights">
+        <div class="stat-card"><span>Detector</span>YOLOv8 Person Detection</div>
+        <div class="stat-card"><span>Classifier</span>CNN Features + SVM</div>
+        <div class="stat-card"><span>Modes</span>Live · Photo · Video</div>
+      </div>
+    </section>
+
+    <section class="app-shell">
+      <aside class="panel sidebar">
+        <div class="brand-mark">🚘</div>
+        <h2 class="section-title">Control Center</h2>
+        <p class="section-copy">Choose an input mode, enable audio alerts, and start monitoring driver behavior.</p>
+
+        <button id="audioInitBtn" class="audio-btn">🔊 Enable Audio Alerts</button>
+        <audio id="alertSound" src="alert.mp3" preload="auto"></audio>
+
+        <label for="modeSelect">Detection Mode</label>
+        <select id="modeSelect">
+          <option value="live">🎥 Live Track</option>
+          <option value="photo">📷 Photo Detect</option>
+          <option value="video">🎞️ Video Detect</option>
+        </select>
+
+        <div class="mode-cards" aria-label="Available detection modes">
+          <div class="mini-card"><span class="mini-icon">🎥</span><div><strong>Live Track</strong><small>Use your camera and stream frames to the API in real time.</small></div></div>
+          <div class="mini-card"><span class="mini-icon">📷</span><div><strong>Photo Detect</strong><small>Upload one image and receive a behavior prediction.</small></div></div>
+          <div class="mini-card"><span class="mini-icon">🎞️</span><div><strong>Video Detect</strong><small>Sample frames from a video and log a new tracking session.</small></div></div>
+        </div>
+      </aside>
+
+      <section class="panel main-card">
+        <div class="workspace-header">
+          <div>
+            <h2>Monitoring Workspace</h2>
+            <p>Run inference, watch predictions update, and review latency from one clean interface.</p>
+          </div>
+          <div id="apiStatus" class="status-pill checking"><span class="status-dot"></span><span id="apiStatusText">Checking API</span></div>
+        </div>
+
+        <div id="photoContainer" class="mode-panel" style="display:none;">
+          <label for="photoInput">Upload Image</label>
+          <input type="file" id="photoInput" accept="image/*" />
+          <img id="photoPreview" src="" alt="Selected driver frame preview" style="display:none;" />
+          <div class="controls-row">
+            <button id="photoBtn">✨ Detect Photo</button>
+          </div>
+        </div>
+
+        <div id="videoContainer" class="mode-panel" style="display:none;">
+          <label for="videoInput">Upload Video</label>
+          <input type="file" id="videoInput" accept="video/*" />
+          <video id="videoPreview" controls style="display:none;"></video>
+          <div class="controls-row">
+            <button id="videoBtn">▶️ Detect Video</button>
+          </div>
+        </div>
+
+        <div id="liveContainer" class="mode-panel">
+          <label for="cameraSelect">Choose Camera</label>
+          <select id="cameraSelect"></select>
+          <video id="video" autoplay muted playsinline></video>
+          <div class="controls-row">
+            <button id="startBtn">🚀 Start Tracking</button>
+            <button id="stopBtn" class="danger-btn" disabled>⏹ Stop</button>
+          </div>
+          <div class="hint"><strong>Tip:</strong><span>Browser camera access requires permission. If no camera appears, allow camera access and refresh the page.</span></div>
+        </div>
+
+        <div class="result-grid">
+          <div class="result-card">
+            <div class="result-label">Latest Prediction</div>
+            <div id="result">Select mode to begin.</div>
+            <div id="confidence"></div>
+          </div>
+          <div class="metric-card">
+            <div class="result-label">Performance</div>
+            <div id="avgLatency">Avg Latency: 0 ms</div>
+          </div>
+        </div>
+        <div id="srStatus" class="sr-only" aria-live="polite"></div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const API_URL        = window.location.origin + '/predict/';
+    const modeSelect     = document.getElementById('modeSelect');
+    const photoContainer = document.getElementById('photoContainer');
+    const videoContainer = document.getElementById('videoContainer');
+    const liveContainer  = document.getElementById('liveContainer');
+    const result         = document.getElementById('result');
+    const confidence     = document.getElementById('confidence');
+    const alertSound     = document.getElementById('alertSound');
+    const audioInitBtn   = document.getElementById('audioInitBtn');
+    const avgLatency     = document.getElementById('avgLatency');
+    const apiStatus      = document.getElementById('apiStatus');
+    const apiStatusText  = document.getElementById('apiStatusText');
+    const srStatus       = document.getElementById('srStatus');
+
+    let lastAnnouncedLabel = '';
+    let lastAnnouncementAt = 0;
+
+    function setApiStatus(state, text) {
+      apiStatus.className = `status-pill ${state}`;
+      apiStatusText.textContent = text;
+    }
+
+    function announceStatus(message, force = false) {
+      const now = Date.now();
+      if (!force && message === lastAnnouncedLabel && now - lastAnnouncementAt < 3500) return;
+      srStatus.textContent = message;
+      lastAnnouncedLabel = message;
+      lastAnnouncementAt = now;
+    }
+
+    async function checkApiStatus() {
+      try {
+        const res = await fetch('/latency/', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setApiStatus('', 'API Online');
+      } catch (err) {
+        setApiStatus('offline', 'API Offline');
+      }
+    }
+
+    async function updateAvgLatency() {
+      try {
+        const res = await fetch('/latency/');
+        const js = await res.json();
+        avgLatency.textContent = `Avg Latency: ${js.average_latency_ms} ms (${js.total_predictions} frames)`;
+      } catch (e) {
+        console.warn('Latency fetch failed:', e);
+      }
+    }
+
+    async function handleResponse(js) {
+      if (js.class === -1) {
+        result.textContent = '🚫 No person detected';
+        confidence.textContent = 'Try a frame where the driver is clearly visible.';
+      } else {
+        result.textContent = `🚗 ${js.label}`;
+        confidence.textContent = `Confidence: ${js.score}% · Persons detected: ${js.persons}`;
+        if (js.label !== "Normal Driving") {
+          alertSound.play().catch(() => {});
+        }
+      }
+      announceStatus(`${js.label}. ${confidence.textContent}`);
+      updateAvgLatency();
+    }
+
+    audioInitBtn.addEventListener('click', () => {
+      alertSound.play().then(() => {
+        alertSound.pause();
+        alertSound.currentTime = 0;
+        audioInitBtn.textContent = '✅ Audio Alerts Enabled';
+        result.textContent = '✅ Audio enabled on this device.';
+        confidence.textContent = 'You will hear an alert when distracted behavior is detected.';
+      }).catch(err => {
+        result.textContent = '⚠️ Audio permission denied';
+        confidence.textContent = String(err);
+      });
+    });
+
+    const photoInput   = document.getElementById('photoInput');
+    const photoPreview = document.getElementById('photoPreview');
+    const photoBtn     = document.getElementById('photoBtn');
+    const videoInput   = document.getElementById('videoInput');
+    const videoPreview = document.getElementById('videoPreview');
+    const videoBtn     = document.getElementById('videoBtn');
+    const cameraSelect = document.getElementById('cameraSelect');
+    const video        = document.getElementById('video');
+    const startBtn     = document.getElementById('startBtn');
+    const stopBtn      = document.getElementById('stopBtn');
+
+    let stream     = null;
+    let intervalId = null;
+    let videoInterval = null;
+
+    const offscreen = document.createElement('canvas');
+    const offCtx    = offscreen.getContext('2d');
+
+    modeSelect.addEventListener('change', () => {
+      photoContainer.style.display = 'none';
+      videoContainer.style.display = 'none';
+      liveContainer.style.display  = 'none';
+      stopAll();
+      const mode = modeSelect.value;
+      videoBtn.disabled = false;
+      if (mode === 'photo') {
+        photoContainer.style.display = 'block';
+        result.textContent = '📷 Ready for photo detection.';
+        confidence.textContent = 'Select an image and click “Detect Photo.”';
+      } else if (mode === 'video') {
+        videoContainer.style.display = 'block';
+        result.textContent = '🎞️ Ready for video detection.';
+        confidence.textContent = 'Upload a video and click “Detect Video.”';
+      } else {
+        liveContainer.style.display = 'block';
+        result.textContent = '🎥 Ready for live tracking.';
+        confidence.textContent = 'Configure camera and click “Start Tracking.”';
+      }
+    });
+
+    photoInput.addEventListener('change', () => {
+      const file = photoInput.files[0];
+      if (!file) return photoPreview.style.display = 'none';
+      const reader = new FileReader();
+      reader.onload = e => {
+        photoPreview.src = e.target.result;
+        photoPreview.style.display = 'block';
+        result.textContent = '🖼️ Image loaded.';
+        confidence.textContent = 'Click “Detect Photo” to analyze this frame.';
+      };
+      reader.readAsDataURL(file);
+    });
+
+    photoBtn.addEventListener('click', async () => {
+      const file = photoInput.files[0];
+      if (!file) return result.textContent = 'Please choose an image first.';
+      result.textContent = '🔄 Analyzing photo…';
+      confidence.textContent = 'Running YOLO + CNN/SVM inference.';
+      const form = new FormData(); form.append('file', file);
+      try {
+        const res = await fetch(API_URL, { method: 'POST', body: form });
+        const js  = await res.json();
+        handleResponse(js);
+      } catch {
+        result.textContent = '⚠️ Server error';
+        confidence.textContent = 'Check that the FastAPI backend is still running.';
+      }
+    });
+
+    videoInput.addEventListener('change', () => {
+      const file = videoInput.files[0];
+      if (!file) return videoPreview.style.display = 'none';
+      videoPreview.src = URL.createObjectURL(file);
+      videoPreview.style.display = 'block';
+      result.textContent = '🎬 Video loaded.';
+      confidence.textContent = 'Click “Detect Video” to start frame sampling.';
+    });
+
+    videoBtn.addEventListener('click', async () => {
+      if (videoInterval) return;
+      if (!videoInput.files[0]) {
+        result.textContent = 'Please select a video.';
+        return;
+      }
+      videoBtn.disabled = true;
+
+      try {
+        await fetch('/start_video_session/');
+      } catch (e) {
+        console.warn("Failed to start new session:", e);
+      }
+
+      result.textContent = '🔄 Processing video…';
+      confidence.textContent = 'Sampling one frame per second.';
+      videoPreview.play();
+      videoInterval = setInterval(captureVideoFrame, 1000);
+      videoPreview.onended = stopVideoDetect;
+    });
+
+    async function captureVideoFrame() {
+      if (!offCtx || !videoPreview.videoWidth || !videoPreview.videoHeight) return;
+      offscreen.width = videoPreview.videoWidth;
+      offscreen.height = videoPreview.videoHeight;
+      offCtx.drawImage(videoPreview, 0, 0);
+      offscreen.toBlob(async blob => {
+        if (!blob) return;
+        const form = new FormData(); form.append('file', blob, 'frame.jpg');
+        try {
+          const res = await fetch(API_URL, { method: 'POST', body: form });
+          const js  = await res.json();
+          handleResponse(js);
+        } catch {
+          result.textContent = '⚠️ Server error';
+          confidence.textContent = 'Video processing paused because the API request failed.';
+        }
+      }, 'image/jpeg', 0.7);
+    }
+
+    function stopVideoDetect() {
+      if (videoInterval) clearInterval(videoInterval);
+      videoInterval = null;
+      videoBtn.disabled = false;
+      videoPreview.pause();
+      result.textContent += ' ⏹️ Video ended.';
+    }
+
+    async function populateCameraList() {
+      if (!navigator.mediaDevices?.enumerateDevices) {
+        cameraSelect.innerHTML = '<option>Camera API unavailable</option>';
+        return;
+      }
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      cameraSelect.innerHTML = '';
+      const cameras = devices.filter(d => d.kind === 'videoinput');
+      if (!cameras.length) {
+        const opt = document.createElement('option');
+        opt.text = 'Default Camera';
+        opt.value = '';
+        cameraSelect.appendChild(opt);
+        return;
+      }
+      cameras.forEach((d, i) => {
+        const opt = document.createElement('option');
+        opt.value = d.deviceId;
+        opt.text  = d.label || `Camera ${i + 1}`;
+        cameraSelect.appendChild(opt);
+      });
+    }
+
+    async function startLive() {
+      if (intervalId) return;
+      result.textContent = '🔄 Initializing camera…';
+      confidence.textContent = 'Waiting for browser camera permission.';
+      startBtn.disabled = true;
+      try {
+        const dev = cameraSelect.value;
+        stream = await navigator.mediaDevices.getUserMedia(
+          dev ? { video: { deviceId: { exact: dev } } } : { video: true }
+        );
+        video.srcObject = stream;
+        await new Promise(r => video.onloadedmetadata = r);
+        result.textContent = '🔄 Live tracking active…';
+        confidence.textContent = 'Frames are being sent every 500 ms.';
+        captureLive();
+        intervalId = setInterval(captureLive, 500);
+        stopBtn.disabled = false;
+      } catch (err) {
+        result.textContent = '⚠️ Camera unavailable';
+        confidence.textContent = String(err);
+        startBtn.disabled = false;
+      }
+    }
+
+    async function captureLive() {
+      if (!offCtx || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+      offscreen.width  = video.videoWidth;
+      offscreen.height = video.videoHeight;
+      offCtx.drawImage(video, 0, 0);
+      offscreen.toBlob(async blob => {
+        if (!blob) return;
+        const form = new FormData(); form.append('file', blob, 'frame.jpg');
+        try {
+          const res = await fetch(API_URL, { method: 'POST', body: form });
+          const js  = await res.json();
+          handleResponse(js);
+        } catch {
+          result.textContent = '⚠️ Server error';
+          confidence.textContent = 'Live tracking request failed.';
+        }
+      }, 'image/jpeg', 0.7);
+    }
+
+    function stopLive() {
+      if (intervalId) { clearInterval(intervalId); intervalId = null; }
+      if (stream) { stream.getTracks().forEach(t => t.stop()); video.srcObject = null; }
+      stopBtn.disabled = true; startBtn.disabled = false;
+    }
+
+    function stopAll() {
+      stopLive();
+      if (videoInterval) { clearInterval(videoInterval); videoInterval = null; }
+      videoBtn.disabled = false;
+      if (!videoPreview.paused) videoPreview.pause();
+    }
+
+    startBtn.addEventListener('click', startLive);
+    stopBtn.addEventListener('click', () => {
+      stopLive(); result.textContent = '⏹️ Tracking stopped.';
+      confidence.textContent = 'Live camera stream has been closed.';
+    });
+
+    populateCameraList().catch(err => console.warn('Camera list failed:', err));
+    navigator.mediaDevices?.addEventListener?.('devicechange', populateCameraList);
+    checkApiStatus();
+    setInterval(checkApiStatus, 10000);
+  </script>
+</body>
+</html>
