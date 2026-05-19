@@ -1,56 +1,38 @@
-import csv
 import io
 import time
-from datetime import datetime
-from pathlib import Path
-
 import joblib
 import numpy as np
-import pygame  # For optional local audio playback
-import torch
-import torch.nn as nn
-import torchvision.transforms as T
+import os
+import csv
+from datetime import datetime
 from fastapi import FastAPI, File, UploadFile
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageDraw, ImageFont
+import torch
+import torch.nn as nn
+import torchvision.transforms as T
 from torchvision import models
 from ultralytics import YOLO
+import pygame  # For audio playback
 
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-MODEL_DIR = REPO_ROOT / "models"
-WEB_DIR = REPO_ROOT / "web"
-ASSET_DIR = REPO_ROOT / "assets"
-LOG_DIR = REPO_ROOT / "runtime" / "logged_frames"
-
-CNN_WEIGHTS_PATH = MODEL_DIR / "PretrainCNN_99.75.pth"
-SVM_MODEL_PATH = MODEL_DIR / "PretrainCNNSVM.pkl"
-YOLO_MODEL_PATH = MODEL_DIR / "yolov8m.pt"
-ALERT_SOUND_PATH = ASSET_DIR / "alert.mp3"
-
-app = FastAPI(
-    title="Driver Monitoring Alert API",
-    description="Real-time distracted-driver behavior detection using YOLO, ResNet18 features, and an SVM classifier.",
-    version="1.0.0",
-)
+app = FastAPI()
 
 # Labels
 class_labels = {
     0: "Normal Driving",
     1: "Operating the Radio",
-    2: "Reaching Behind",
+    2: "Reaching Behind"
 }
 
 # Load models
-# These are intentionally loaded once at process startup for faster per-frame inference.
-yolo_model = YOLO(str(YOLO_MODEL_PATH))
+yolo_model = YOLO("yolov8m.pt")
 cnn = models.resnet18()
 cnn.fc = nn.Identity()
-state = torch.load(CNN_WEIGHTS_PATH, map_location="cpu")
+state = torch.load("PretrainCNN_99.75.pth", map_location="cpu")
 state = {k: v for k, v in state.items() if not k.startswith("fc.")}
 cnn.load_state_dict(state, strict=False)
 cnn.eval()
-svm = joblib.load(SVM_MODEL_PATH)
+svm = joblib.load("PretrainCNNSVM.pkl")
 
 # Preprocessing
 transform = T.Compose([
@@ -59,58 +41,45 @@ transform = T.Compose([
     T.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
 ])
 
-# Audio is best-effort: it works for local desktop demos but may be unavailable on servers.
-alert_sound = None
-try:
-    pygame.mixer.init()
-    alert_sound = pygame.mixer.Sound(str(ALERT_SOUND_PATH))
-except Exception as exc:  # pragma: no cover - environment dependent audio device
-    print(f"Audio disabled: {exc}")
-
+# Audio
+pygame.mixer.init()
+alert_sound = pygame.mixer.Sound("alert.mp3")
 last_alert_time = 0
 ALERT_COOLDOWN = 5  # seconds
-CONFIDENCE_THRESHOLD = 0.40
 
 # Logging Setup
-LOG_DIR.mkdir(parents=True, exist_ok=True)
+log_dir = "logged_frames"
+os.makedirs(log_dir, exist_ok=True)
 
 log_file = None  # global placeholder
 session_index = 0
-
-
 def start_new_video_session():
     global log_file, session_index
     global behavior_confidence, behavior_latency, behavior_count  # Reset global tracking variables
 
-    # Reset behavior stats for the new session
+    # 🔄 Reset behavior stats for the new session
     behavior_confidence = {}
     behavior_latency = {}
     behavior_count = {}
 
-    existing_logs = [
-        f for f in LOG_DIR.iterdir()
-        if f.name.startswith("tracking_logs_") and f.name.endswith(".csv")
-    ]
+    existing_logs = [f for f in os.listdir(log_dir) if f.startswith("tracking_logs_") and f.endswith(".csv")]
     session_index = len(existing_logs) + 1
-    log_file = LOG_DIR / f"tracking_logs_{session_index}.csv"
+    log_file = os.path.join(log_dir, f"tracking_logs_{session_index}.csv")
 
-    if not log_file.exists():
-        with log_file.open(mode="w", newline="") as file:
+    if not os.path.exists(log_file):
+        with open(log_file, mode='w', newline='') as file:
             writer = csv.writer(file)
             writer.writerow([
                 "timestamp", "frame_path", "predicted_label",
                 "confidence", "alert_delay", "latency_ms",
-                "avg_confidence_per_behavior", "avg_latency_per_behavior",
+                "avg_confidence_per_behavior", "avg_latency_per_behavior"
             ])
-
-
 start_new_video_session()
 
 latency_history = []
 behavior_confidence = {}
 behavior_latency = {}
 behavior_count = {}
-
 
 @app.post("/predict/")
 async def predict(file: UploadFile = File(...)):
@@ -132,7 +101,7 @@ async def predict(file: UploadFile = File(...)):
             "label": "No person",
             "score": 0.0,
             "persons": 0,
-            "boxes": [],
+            "boxes": []
         }
 
     # CNN + SVM classification
@@ -146,18 +115,17 @@ async def predict(file: UploadFile = File(...)):
 
     current_time = time.time()
     alert_delay = 0.0
-
-    if confidence < CONFIDENCE_THRESHOLD:
+    
+    THRESHOLD = 0.40
+    if confidence < THRESHOLD:
         label = "Unknown Behavior"
-
     # Play alert if distracted
     if label != "Normal Driving":
         if current_time - last_alert_time >= ALERT_COOLDOWN:
-            if alert_sound is not None:
-                try:
-                    alert_sound.play()
-                except Exception as e:  # pragma: no cover - environment dependent audio device
-                    print("Alert failed:", e)
+            try:
+                alert_sound.play()
+            except Exception as e:
+                print("Alert failed:", e)
             alert_delay = round(current_time - last_alert_time, 2)
             last_alert_time = current_time
 
@@ -171,13 +139,12 @@ async def predict(file: UploadFile = File(...)):
 
     # Save annotated frame
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    frame_path = LOG_DIR / f"frame_{timestamp}_{label.replace(' ', '_')}.jpg"
+    frame_path = os.path.join(log_dir, f"frame_{timestamp}_{label.replace(' ', '_')}.jpg")
     img.save(frame_path)
-
+    
     end_time = time.perf_counter()
     latency_ms = round((end_time - start_time) * 1000, 2)
     latency_history.append(latency_ms)
-
     # Initialize if new behavior
     if label not in behavior_confidence:
         behavior_confidence[label] = 0.0
@@ -194,17 +161,17 @@ async def predict(file: UploadFile = File(...)):
     avg_lat = round(behavior_latency[label] / behavior_count[label], 2)
 
     # Log data
-    with log_file.open(mode="a", newline="") as file:
+    with open(log_file, mode='a', newline='') as file:
         writer = csv.writer(file)
         writer.writerow([
             timestamp,
-            str(frame_path),
+            frame_path,
             label,
             round(confidence * 100, 2),
             alert_delay,
             latency_ms,
             avg_conf,
-            avg_lat,
+            avg_lat
         ])
 
     return {
@@ -214,33 +181,27 @@ async def predict(file: UploadFile = File(...)):
         "persons": num_persons,
         "boxes": boxes_xyxy.tolist(),
         "timestamp": timestamp,
-        "frame": str(frame_path),
+        "frame": frame_path,
         "alert_delay": alert_delay,
-        "latency_ms": latency_ms,
+        "latency_ms": latency_ms
     }
-
-
+    
 @app.get("/latency/")
 async def get_average_latency():
     if not latency_history:
-        return {"average_latency_ms": 0.0, "total_predictions": 0}
+        return {"average_latency_ms": 0.0, "count": 0}
     avg_latency = round(sum(latency_history) / len(latency_history), 2)
     return {
         "average_latency_ms": avg_latency,
-        "total_predictions": len(latency_history),
+        "total_predictions": len(latency_history)
     }
-
-
 @app.get("/start_video_session/")
 async def start_video_session():
     start_new_video_session()
     return {"message": f"New video session {session_index} started."}
 
-
-app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="static")
-
+app.mount("/", StaticFiles(directory="frontend", html=True), name="static")
 
 if __name__ == "__main__":
     import uvicorn
-
-    uvicorn.run("driver_monitoring_alert.api:app", host="0.0.0.0", port=8000)
+    uvicorn.run("app:app", host="0.0.0.0", port=8000)
